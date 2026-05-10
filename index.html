@@ -1,0 +1,473 @@
+<!DOCTYPE html><script type="application/json" id="cowork-artifact-meta">{"name":"Japan Us Economic Monitor","schemaVersion":1,"description":"日米統合経済構造 リアルタイム危機監視ダッシュボード。開くたびにFRED APIから16指標をライブ取得し、危機確率・円安構造・3シナリオを自動計算。"}</script>
+<html lang="ja"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>🌏 日米統合経済構造 危機監視 LIVE</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<style>
+:root{--bg:#f0f2f5;--surface:#fff;--surface2:#f8f9fa;--border:#e2e8f0;--text:#1a202c;--text2:#4a5568;--text3:#718096;--green:#22c55e;--yellow:#f59e0b;--orange:#f97316;--red:#ef4444;--blue:#3b82f6;--purple:#8b5cf6;--teal:#14b8a6;--accent:#0f172a;--japan:#dc2626;--usa:#1d4ed8;--radius:12px;--shadow:0 2px 8px rgba(0,0,0,.08)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Hiragino Kaku Gothic ProN','Noto Sans JP',-apple-system,sans-serif;font-size:13px;line-height:1.5}
+#loading{position:fixed;inset:0;background:linear-gradient(135deg,#0f172a,#1e3a5f);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:999;color:#fff;gap:20px}
+.spin{width:48px;height:48px;border:4px solid rgba(255,255,255,.2);border-top-color:#38bdf8;border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.load-title{font-size:18px;font-weight:700;letter-spacing:.5px}
+.load-sub{font-size:12px;opacity:.6}
+.load-prog{font-size:11px;color:#38bdf8;min-height:18px}
+.header{background:linear-gradient(135deg,#0f172a 0%,#1e3a5f 50%,#1a1a2e 100%);color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between}
+.header-title{font-size:15px;font-weight:700;letter-spacing:.5px}
+.header-sub{font-size:10px;opacity:.65;margin-top:2px}
+.header-right{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.header-badge{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.25);border-radius:20px;padding:4px 12px;font-size:11px;font-weight:700}
+.header-date{font-size:10px;opacity:.6}
+.live-dot{display:inline-block;width:7px;height:7px;background:#22c55e;border-radius:50%;margin-right:5px;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.status-bar{background:#1e293b;color:#94a3b8;font-size:11px;padding:5px 18px;display:flex;gap:18px;overflow-x:auto;white-space:nowrap}
+.status-item span{color:#e2e8f0;font-weight:700}
+.main{padding:14px;display:flex;flex-direction:column;gap:12px}
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.kpi{background:var(--surface);border-radius:var(--radius);padding:12px 14px;box-shadow:var(--shadow);border-left:4px solid var(--border);position:relative}
+.kpi.green{border-left-color:var(--green)}.kpi.yellow{border-left-color:var(--yellow)}.kpi.orange{border-left-color:var(--orange)}.kpi.red{border-left-color:var(--red)}.kpi.blue{border-left-color:var(--blue)}.kpi.purple{border-left-color:var(--purple)}.kpi.teal{border-left-color:var(--teal)}
+.kpi-lbl{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;font-weight:700}
+.kpi-val{font-size:22px;font-weight:900;margin:3px 0;color:var(--accent)}
+.kpi-sub{font-size:10px;color:var(--text2)}
+.kpi-icon{position:absolute;top:8px;right:10px;font-size:16px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row32{display:grid;grid-template-columns:3fr 2fr;gap:12px}
+.card{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px}
+.card-title{font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.ch{position:relative;height:190px}.ch-sm{position:relative;height:160px}
+.gauge-wrap{position:relative;height:155px;display:flex;align-items:center;justify-content:center}
+.gauge-center{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);text-align:center}
+.gauge-big{font-size:28px;font-weight:900}
+.gauge-lbl{font-size:10px;color:var(--text3)}
+.risk-track{height:9px;background:linear-gradient(to right,#22c55e 0%,#f59e0b 40%,#f97316 65%,#ef4444 100%);border-radius:5px;position:relative;margin:8px 0 4px}
+.risk-needle{position:absolute;top:-4px;width:17px;height:17px;background:#fff;border:3px solid #1a202c;border-radius:50%;transform:translateX(-50%);box-shadow:0 2px 4px rgba(0,0,0,.3)}
+.risk-labels{display:flex;justify-content:space-between;font-size:9px;color:var(--text3)}
+.brow{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.brow-lbl{width:110px;font-size:10px;font-weight:600;color:var(--text2);flex-shrink:0}
+.brow-track{flex:1;background:#f1f5f9;border-radius:5px;height:20px;overflow:hidden}
+.brow-fill{height:100%;border-radius:5px;display:flex;align-items:center;padding-left:6px;font-size:10px;font-weight:700;color:#fff;min-width:4%}
+.brow-num{width:42px;text-align:right;font-size:11px;font-weight:700;font-family:monospace}
+.sc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.sc{border-radius:10px;padding:14px;border:1px solid var(--border)}
+.sc.base{background:#f0fdf4;border-color:#bbf7d0}.sc.bull{background:#fef9c3;border-color:#fde68a}.sc.bear{background:#fff1f2;border-color:#fecdd3}
+.sc-prob{font-size:28px;font-weight:900}.sc-name{font-size:11px;font-weight:700;margin:4px 0 2px}.sc-range{font-size:12px;font-weight:700;color:var(--text2)}.sc-desc{font-size:10px;color:var(--text2);margin-top:6px;line-height:1.4}
+.tag{display:inline-block;font-size:9px;background:rgba(0,0,0,.06);border-radius:4px;padding:2px 5px;margin:2px 2px 0 0}
+.dt{width:100%;border-collapse:collapse}
+.dt th{font-size:9px;text-transform:uppercase;color:var(--text3);letter-spacing:.5px;padding:5px 8px;text-align:left;border-bottom:1px solid var(--border);background:var(--surface2)}
+.dt td{padding:6px 8px;border-bottom:1px solid var(--border);font-size:11px}
+.dt tr:last-child td{border-bottom:none}.dt tr:hover td{background:var(--surface2)}
+.mono{font-weight:700;font-family:'SF Mono',monospace}
+.bg{background:#dcfce7;color:#166534;border-radius:4px;padding:1px 5px;font-size:9px;font-weight:700}
+.by{background:#fef9c3;color:#854d0e;border-radius:4px;padding:1px 5px;font-size:9px;font-weight:700}
+.br{background:#fee2e2;color:#991b1b;border-radius:4px;padding:1px 5px;font-size:9px;font-weight:700}
+.rd-box{background:linear-gradient(135deg,#eff6ff,#f5f3ff);border-radius:10px;padding:14px;border:1px solid #bfdbfe}
+.rd-title{font-size:11px;font-weight:700;color:var(--usa);margin-bottom:10px}
+.rd-row{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.rd-year{width:40px;font-size:10px;font-weight:700;color:var(--text3)}
+.rd-bar-wrap{flex:1;background:#e2e8f0;border-radius:4px;height:18px;overflow:hidden}
+.rd-fill{height:100%;border-radius:4px;display:flex;align-items:center;padding-left:6px;font-size:10px;font-weight:700;color:#fff;min-width:4%}
+.rd-val{width:44px;text-align:right;font-size:11px;font-weight:800;font-family:monospace}
+.alert-box{border-radius:8px;padding:8px 12px;font-size:11px;font-weight:600;display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.alert-box.r{background:#fee2e2;color:#991b1b}.alert-box.y{background:#fef9c3;color:#92400e}.alert-box.g{background:#dcfce7;color:#166534}.alert-box.b{background:#eff6ff;color:#1e40af}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-bottom:8px}
+.node{display:inline-flex;align-items:center;border-radius:7px;padding:6px 10px;font-size:10px;font-weight:700}
+.nj{background:#fef2f2;border:1.5px solid var(--japan);color:var(--japan)}.nu{background:#eff6ff;border:1.5px solid var(--usa);color:var(--usa)}.nb{background:#f5f3ff;border:1.5px solid var(--purple);color:var(--purple)}.nr{background:#fff7ed;border:1.5px solid var(--orange);color:var(--orange)}
+.arr{color:var(--text3);font-weight:900;font-size:13px}
+.footer{background:var(--surface2);border-top:1px solid var(--border);padding:8px 18px;font-size:10px;color:var(--text3);display:flex;justify-content:space-between;align-items:center}
+.btn{background:var(--accent);color:#fff;border:none;border-radius:6px;padding:5px 12px;font-size:11px;cursor:pointer;font-weight:600}
+.err-note{font-size:10px;color:#94a3b8;font-style:italic}
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <div class="spin"></div>
+  <div class="load-title">🌏 日米統合経済構造 危機監視</div>
+  <div class="load-sub">FRED API からリアルタイムデータを取得中...</div>
+  <div class="load-prog" id="loadProg">接続中...</div>
+</div>
+
+<div id="dashboard" style="display:none">
+<div class="header">
+  <div>
+    <div class="header-title">🌏 日米統合経済構造 危機監視ダッシ�%ボード <span style="font-size:10px;opacity:.6">LIVE</span></div>
+    <div class="header-sub"><span class="live-dot"></span>FRED API リアルタイム取得 | 合同会社koya | okinawadao369@gmail.com</div>
+  </div>
+  <div class="header-right">
+    <div class="header-badge" id="hdrBadge">--</div>
+    <div class="header-date" id="hdrDate">取得中...</div>
+  </div>
+</div>
+<div class="status-bar" id="statusBar">
+  <div class="status-item">読み込み中...</div>
+</div>
+<div class="main">
+
+<div id="alertsBox"></div>
+
+<div class="kpi-grid" id="kpiGrid">
+  <div class="kpi"><div class="kpi-lbl">USD/JPY</div><div class="kpi-val" id="k-usdjpy">--</div><div class="kpi-sub" id="ks-usdjpy">取得中</div><div class="kpi-icon">💴</div></div>
+  <div class="kpi"><div class="kpi-lbl">危機確率</div><div class="kpi-val" id="k-crisis">--%</div><div class="kpi-sub" id="ks-crisis">計算中</div><div class="kpi-icon">⚠️</div></div>
+  <div class="kpi"><div class="kpi-lbl">日米金利差 10Y</div><div class="kpi-val" id="k-rdiff">--%</div><div class="kpi-sub" id="ks-rdiff">取得中</div><div class="kpi-icon">📉</div></div>
+  <div class="kpi"><div class="kpi-lbl">JP JGB 10Y</div><div class="kpi-val" id="k-jp10y">--%</div><div class="kpi-sub" id="ks-jp10y">取得中</div><div class="kpi-icon">🇯🇵</div></div>
+  <div class="kpi"><div class="kpi-lbl">HY スプレッド</div><div class="kpi-val" id="k-hy">--%</div><div class="kpi-sub" id="ks-hy">取得中</div><div class="kpi-icon">💚</div></div>
+  <div class="kpi"><div class="kpi-lbl">金 (Gold)</div><div class="kpi-val" id="k-gold">--</div><div class="kpi-sub" id="ks-gold">取得中</div><div class="kpi-icon">🥇</div></div>
+  <div class="kpi"><div class="kpi-lbl">Fed Funds</div><div class="kpi-val" id="k-ff">--%</div><div class="kpi-sub" id="ks-ff">取得中</div><div class="kpi-icon">🇺🇸</div></div>
+  <div class="kpi"><div class="kpi-lbl">VIX</div><div class="kpi-val" id="k-vix">--</div><div class="kpi-sub" id="ks-vix">取得中</div><div class="kpi-icon">📊</div></div>
+</div>
+
+<div class="row2">
+  <div class="card">
+    <div class="card-title">⚡ 危機確率メーター</div>
+    <div class="gauge-wrap"><canvas id="gaugeChart" width="260" height="155"></canvas>
+      <div class="gauge-center"><div class="gauge-big" id="gaugeBig">--%</div><div class="gauge-lbl">統合危機確率</div></div>
+    </div>
+    <div style="margin-top:6px"><div class="risk-track"><div class="risk-needle" id="riskNeedle" style="left:50%"></div></div>
+      <div class="risk-labels"><span>🟢 安定&lt;20%</span><span>🟡 警戒20-40%</span><span>🟠 高リスク40-60%</span><span>🔴 危機60%+</span></div>
+    </div>
+    <div style="margin-top:10px;font-size:10px;color:var(--text2);background:var(--surface2);border-radius:8px;padding:8px" id="crisisNote">計算中...</div>
+  </div>
+  <div class="card">
+    <div class="card-title">💴 円安構造スコア</div>
+    <div id="yenBars" style="margin-bottom:8px"></div>
+    <div style="border-top:1px solid var(--border);padding-top:10px;margin-top:4px">
+      <div class="card-title" style="margin-bottom:8px">📈 円高転換トリガー</div>
+      <div style="font-size:10px;color:var(--text2);background:#f0fdf4;border-radius:8px;padding:8px" id="reversalNote">取得中...</div>
+    </div>
+  </div>
+</div>
+
+<div class="row2">
+  <div class="card">
+    <div class="card-title">📊 日米金利差の構造変化</div>
+    <div class="rd-box">
+      <div class="rd-title">US10Y − JP10Y (%) の推移</div>
+      <div class="rd-row"><div class="rd-year">2020</div><div class="rd-bar-wrap"><div class="rd-fill" style="width:16%;background:#64748b">0.8%</div></div><div class="rd-val">0.8%</div></div>
+      <div class="rd-row"><div class="rd-year">2021</div><div class="rd-bar-wrap"><div class="rd-fill" style="width:28%;background:#64748b">1.4%</div></div><div class="rd-val">1.4%</div></div>
+      <div class="rd-row"><div class="rd-year">2022</div><div class="rd-bar-wrap"><div class="rd-fill" style="width:52%;background:#f97316">2.6%</div></div><div class="rd-val">2.6%</div></div>
+      <div class="rd-row"><div class="rd-year">2023</div><div class="rd-bar-wrap"><div class="rd-fill" style="width:78%;background:#ef4444">3.9%</div></div><div class="rd-val">3.9%</div></div>
+      <div class="rd-row"><div class="rd-year">2024</div><div class="rd-bar-wrap"><div class="rd-fill" style="width:96%;background:#dc2626">4.8%</div></div><div class="rd-val">4.8%</div></div>
+      <div class="rd-row"><div class="rd-year" style="font-weight:900;color:var(--text)">NOW</div><div class="rd-bar-wrap"><div class="rd-fill" id="nowBar" style="width:40%;background:#f59e0b">--</div></div><div class="rd-val" id="nowVal" style="color:var(--orange);font-size:13px">--%</div></div>
+      <div style="font-size:10px;color:var(--text2);margin-top:10px;padding:8px;background:#fff;border-radius:6px" id="rdNote">取得中...</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🔬 危機確率モデル内訳</div>
+    <div class="ch"><canvas id="crisisRadar"></canvas></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">🎲 3シナリオ分析</div>
+  <div class="sc-grid">
+    <div class="sc base">
+      <div class="sc-prob" style="color:#16a34a" id="sc-base-p">--%</div>
+      <div class="sc-name">📊 ベースライン: 現状維持</div>
+      <div class="sc-range" id="sc-base-r">USD/JPY: --〜-- | 3〜6ヶ月</div>
+      <div class="sc-desc">日米金利差が維持される限り円安バイアス継続。BOJ緩やかな正常化でボラタリティ増加。</div>
+      <div style="margin-top:8px"><span class="tag">BOJ追加利上げ見送り</span><span class="tag">Fed高金利維持</span><span class="tag">米国軟着陸</span></div>
+    </div>
+    <div class="sc bull">
+      <div class="sc-prob" style="color:#d97706" id="sc-bull-p">--%</div>
+      <div class="sc-name">📈 円高急転換: キャリー巻き戻し</div>
+      <div class="sc-range" id="sc-bull-r">USD/JPY: --〜-- | 1〜3ヶ月</div>
+      <div class="sc-desc">VIXスパイク(>30)またはFed利下げ加速でキャリー解消。急落リスク。日本株同時安。</div>
+      <div style="margin-top:8px"><span class="tag">VIX>30</span><span class="tag">Fed追加利下げ</span><span class="tag">BOJ緊急利上げ</span></div>
+    </div>
+    <div class="sc bear">
+      <div class="sc-prob" style="color:#dc2626" id="sc-bear-p">--%</div>
+      <div class="sc-name">📉 超円安: 日本財政危機</div>
+      <div class="sc-range" id="sc-bear-r">USD/JPY: --〜-- | 2〜18ヶ月</div>
+      <div class="sc-desc">JGB市場機能不全・輸入インフレ悪化で円売り加速。政府介入も効果限定的。</div>
+      <div style="margin-top:8px"><span class="tag">JGB利回り急騰</span><span class="tag">財政ドミナンス</span><span class="tag">スタグフレーション</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="row32">
+  <div class="card">
+    <div class="card-title">📋 全指標一覧 (FRED リアルタイム)</div>
+    <table class="dt" id="dataTable"><thead><tr><th>指標</th><th>値</th><th>判定</th><th>FREDコード</th></tr></thead><tbody id="dataBody"></tbody></table>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:12px">
+    <div class="card">
+      <div class="card-title">⚡ キャリー圧力分解</div>
+      <div class="ch-sm"><canvas id="carryChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">🏗️ 日米非対称統合の構造</div>
+      <div style="font-size:10px;line-height:1.8;color:var(--text2)">
+        <div class="flow"><span class="node nj" id="str-boj">日本: BOJ --</span><span class="arr">→</span><span class="node nb">円借り・ドル投資</span><span class="arr">→</span><span class="node nu" id="str-us10">米国資産 --%</span></div>
+        <div class="flow"><span class="node nu" id="str-fed">Fed -- 利下げ</span><span class="arr">→</span><span class="node nb" id="str-diff">金利差 --%</span><span class="arr">→</span><span class="node nr">キャリー巻戻し圧</span></div>
+        <div style="background:#fff7ed;border-radius:8px;padding:8px;margin-top:6px;font-size:10px" id="structNote">取得中...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+<div class="footer">
+  <div id="footerText">FRED API (16指標) リアルタイム取得 | 合同会社koya</div>
+  <button class="btn" onclick="location.reload()">🔄 今すぐ更新</button>
+</div>
+</div>
+
+<script>
+const FRED_KEY = '8550f7c848775899f520c5d606f4e3af';
+const FRED_BASE = 'https://api.stlouisfed.org/fred/series/observations';
+
+const SERIES = {
+  USDJPY:       {id:'DEXJPUS',        label:'USD/JPY',           unit:'円'},
+  US10Y:        {id:'DGS10',          label:'US 10Y利回り',      unit:'%'},
+  US2Y:         {id:'DGS2',           label:'US 2Y利回り',       unit:'%'},
+  SP500:        {id:'SP500',          label:'S&P 500',            unit:''},
+  GOLD:         {id:'GOLDAMGBD228NLBM', label:'金(Gold)',         unit:'$'},
+  OIL_WTI:      {id:'DCOILWTICO',     label:'㎟油 WTI',          unit:'$'},
+  VIX:          {id:'VIXCLS',         label:'VIX 恐怖指数',      unit:''},
+  FED_FUNDS:    {id:'FEDFUNDS',       label:'Fed Funds',          unit:'%'},
+  JP_10Y_JGB:   {id:'IRLTLT01JPM156N',label:'JP JGB 10Y',        unit:'%'},
+  JP_POLICY:    {id:'IRSTCB01JPM156N',label:'BOJ政策金利',        unit:'%'},
+  HY_SPREAD:    {id:'BAMLH0A0HYM2',   label:'HYスプレッド',      unit:'%'},
+  YIELD_CURVE:  {id:'T10Y2Y',         label:'イールドカーブ',    unit:'%'},
+  UNEMPLOYMENT: {id:'UNRATE',         label:'失業率',             unit:'%'},
+  INIT_CLAIMS:  {id:'ICSA',           label:'新規失業申請',      unit:'件'},
+  CC_DELINQ:    {id:'DRCCLACBS',      label:'クレカ延滞率',      unit:'%'},
+  REVERSE_REPO: {id:'RRPONTSYD',      label:'逆レポ残高',        unit:'$B'},
+};
+
+async function fredGet(seriesId) {
+  try {
+    const url = `${FRED_BASE}?series_id=${seriesId}&api_key=${FRED_KEY}&file_type=json&limit=1&sort_order=desc`;
+    const r = await fetch(url);
+    if (!r.ok) return {v: null, d: null};
+    const json = await r.json();
+    const obs = json.observations?.[0];
+    if (obs && obs.value && obs.value !== '.') return {v: parseFloat(obs.value), d: obs.date};
+  } catch(e) {}
+  return {v: null, d: null};
+}
+
+function norm(val, low, high, inv=false) {
+  if (val === null || isNaN(val)) return 0.5;
+  const n = (Math.max(low, Math.min(val, high)) - low) / (high - low);
+  return inv ? 1-n : n;
+}
+
+function f1(v, unit='', na='--') {
+  if (v === null || isNaN(v)) return na;
+  return (unit === '$' ? '$' : '') + v.toLocaleString('ja-JP', {maximumFractionDigits:2}) + (unit !== '$' ? unit : '');
+}
+
+function status(v, warn, crisis, hisBad=true) {
+  if (v === null) return ['--','bgr'];
+  const bad = hisBad ? v >= crisis : v <= crisis;
+  const w   = hisBad ? v >= warn   : v <= warn;
+  if (bad) return ['🔴 危機','br'];
+  if (w)   return ['🟡 警戒','by'];
+  return ['🟢 正常','bg'];
+}
+
+Chart.defaults.font.family = "'Hiragino Kaku Gothic ProN', sans-serif";
+let gaugeChart, radarChart, carryChart;
+
+function renderGauge(pct) {
+  const ctx = document.getElementById('gaugeChart').getContext('2d');
+  const color = pct >= 60 ? '#ef4444' : pct >= 40 ? '#f97316' : pct >= 20 ? '#f59e0b' : '#22c55e';
+  if (gaugeChart) gaugeChart.destroy();
+  gaugeChart = new Chart(ctx, {type:'doughnut', data:{datasets:[{data:[pct, 100-pct], backgroundColor:[color,'#f1f5f9'], borderWidth:0, circumference:180, rotation:270}]}, options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:{enabled:false}}, cutout:'70%'}});
+  document.getElementById('gaugeBig').textContent = pct.toFixed(1) + '%';
+  document.getElementById('gaugeBig').style.color = color;
+  document.getElementById('riskNeedle').style.left = Math.min(Math.max(pct, 2), 98) + '%';
+}
+
+function renderRadar(components) {
+  const ctx = document.getElementById('crisisRadar').getContext('2d');
+  if (radarChart) radarChart.destroy();
+  const vals = [components.credit, components.liquidity, components.employment, components.bilateral, 50];
+  radarChart = new Chart(ctx, {type:'radar', data:{labels:['信用市場','流動性','雇用悪化','日米統合','円安構造'], datasets:[{label:'リスク度(%)', data:vals, backgroundColor:'rgba(245,158,11,.15)', borderColor:'#f59e0b', borderWidth:2, pointBackgroundColor:'#f59e0b', pointRadius:5},{label:'警戒ライン(40%)', data:[40,40,40,40,40], backgroundColor:'rgba(245,158,11,.04)', borderColor:'#f59e0b', borderWidth:1.5, borderDash:[5,5], pointRadius:0}]}, options:{responsive:true, maintainAspectRatio:false, scales:{r:{min:0, max:100, ticks:{stepSize:25, font:{size:9}, color:'#94a3b8'}, pointLabels:{font:{size:10,weight:'700'}}, grid:{color:'#e2e8f0'}}}, plugins:{legend:{labels:{font:{size:10}}}}}});
+}
+
+function renderCarry(d, rateDiff) {
+  const ctx = document.getElementById('carryChart').getContext('2d');
+  const rateScore = rateDiff !== null ? Math.round(Math.min(rateDiff/3.5,1)*50) : 25;
+  const vixScore  = d.VIX ? Math.round(Math.max(0,(40-d.VIX)/25)*30) : 15;
+  const jpyScore  = d.USDJPY ? Math.round(Math.min(Math.max((d.USDJPY-130)/30,0),1)*20) : 10;
+  const oilScore  = d.OIL_WTI ? Math.round(Math.min(Math.max((d.OIL_WTI-60)/60,0),1)*20) : 5;
+  if (carryChart) carryChart.destroy();
+  carryChart = new Chart(ctx, {type:'bar', data:{labels:['金利差','VIX安定','USDJPY水準','原油圧力'], datasets:[{label:'圧力指数', data:[rateScore, vixScore, jpyScore, oilScore], backgroundColor:['#3b82f6','#22c55e','#f59e0b','#ef4444'], borderRadius:6}]}, options:{responsive:true, maintainAspectRatio:false, scales:{y:{min:0, max:55, grid:{color:'#f1f5f9'}, ticks:{font:{size:9}}}, x:{ticks:{font:{size:9}}, grid:{display:false}}}, plugins:{legend:{display:false}}}});
+}
+
+async function main() {
+  const prog = document.getElementById('loadProg');
+  const keys = Object.keys(SERIES);
+  const data = {};
+  let done = 0;
+
+  const results = await Promise.all(keys.map(async k => {
+    const r = await fredGet(SERIES[k].id);
+    data[k] = r.v;
+    done++;
+    prog.textContent = `取得中... ${done}/${keys.length} (${SERIES[k].label})`;
+    return r;
+  }));
+
+  prog.textContent = '計算中...';
+
+  // ─ Calculations ─
+  const us10  = data.US10Y;
+  const jp10  = data.JP_10Y_JGB || 0.7;
+  const usdjpy= data.USDJPY;
+  const vix   = data.VIX;
+  const ff    = data.FED_FUNDS;
+  const hy    = data.HY_SPREAD;
+  const yc    = data.YIELD_CURVE;
+  const unemp = data.UNEMPLOYMENT;
+  const cc    = data.CC_DELINQ;
+  const rr    = data.REVERSE_REPO;
+
+  const rateDiff = (us10 && jp10) ? Math.round((us10 - jp10)*1000)/1000 : null;
+
+  // Carry pressure
+  const rateScore = rateDiff !== null ? Math.min(rateDiff/3.5,1)*50 : 25;
+  const vixScore  = vix ? Math.max(0,(40-vix)/25)*30 : 15;
+  const jpyScore  = usdjpy ? Math.min(Math.max((usdjpy-130)/30,0),1)*20 : 10;
+  const carryPressure = Math.round((rateScore+vixScore+jpyScore)*10)/10;
+
+  // Yen weakness score
+  let yenScore = 0, yenFactors = {};
+  if (rateDiff !== null) { const s=Math.min(rateDiff/4,1)*30; yenScore+=s; yenFactors['金利差スコア']=Math.round(s*10)/10; }
+  if (data.OIL_WTI) { const s=Math.min(Math.max((data.OIL_WTI-60)/60,0),1)*20; yenScore+=s; yenFactors['エネルギー圧力']=Math.round(s*10)/10; }
+  const jpRate = data.JP_POLICY || 0.1;
+  const bojS = Math.max(0,(1-jpRate))*20; yenScore+=bojS; yenFactors['BOJ緩和度']=Math.round(bojS*10)/10;
+  if (ff) { const s=Math.min(Math.max((ff-2)/4,0),1)*15; yenScore+=s; yenFactors['ドル強度(FF)']=Math.round(s*10)/10; }
+  yenScore = Math.round(Math.min(yenScore,100)*10)/10;
+
+  // Yen reversal
+  let revScore = 0, revTriggers = {};
+  if (ff && ff<=4.5) { const t=Math.min((4.5-ff)/2,1)*25; revTriggers['Fed利下げ']=Math.round(t*10)/10; revScore+=t; }
+  if (jpRate>=0.5) { const t=Math.min((jpRate-0.1)/1.5,1)*25; revTriggers['BOJ利上げ']=Math.round(t*10)/10; revScore+=t; }
+  if (vix && vix>=25) { const t=Math.min((vix-25)/30,1)*20; revTriggers['リスクオフ(VIX)']=Math.round(t*10)/10; revScore+=t; }
+  if (yc!==null && yc<0) { const t=Math.min(Math.abs(yc)/1.5,1)*15; revTriggers['米国景気後退']=Math.round(t*10)/10; revScore+=t; }
+  revScore = Math.round(Math.min(revScore,100)*10)/10;
+
+  // Crisis probability
+  const credit     = norm(hy,3,10)*0.40 + norm(cc,3,8)*0.35 + 0.5*0.25;
+  const liquidity  = norm(vix,10,45)*0.45 + norm(yc,-1.5,0.5,true)*0.35 + norm(rr,0,500,true)*0.20;
+  const employment = norm(unemp,3.5,7)*0.50 + norm(data.INIT_CLAIMS,200000,500000)*0.30 + 0.5*0.20;
+  const bilateral  = norm(rateDiff,0,4,true)*0.40 + norm(usdjpy,100,165)*0.35 + 0.5*0.25;
+  const pCrisis = Math.round((credit*35+liquidity*25+employment*20+bilateral*20)/100*1000)/10;
+  const components = {
+    credit:     Math.round(credit*1000)/10,
+    liquidity:  Math.round(liquidity*1000)/10,
+    employment: Math.round(employment*1000)/10,
+    bilateral:  Math.round(bilateral*1000)/10,
+  };
+
+  // Scenarios
+  const baseP = Math.max(20, 70-pCrisis);
+  const bullP = Math.max(10, revScore/3);
+  const bearP = Math.max(5,  pCrisis/4);
+  const totalP = baseP+bullP+bearP;
+  const sc = {
+    base: Math.round(baseP/totalP*1000)/10,
+    bull: Math.round(bullP/totalP*1000)/10,
+    bear: Math.round(bearP/totalP*1000)/10,
+  };
+  const uj = usdjpy || 155;
+
+  // Overall judgment
+  const overallColor = pCrisis>=60?'#ef4444':pCrisis>=40?'#f97316':pCrisis>=20?'#f59e0b':'#22c55e';
+  const overallText  = pCrisis>=60?'🔴 CRISIS':pCrisis>=40?'🟠 HIGH RISK':pCrisis>=20?'🟡 注意':'🟢 STABLE';
+  const now = new Date().toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});
+
+  // ─ Render ─
+  document.getElementById('hdrBadge').textContent = overallText;
+  document.getElementById('hdrDate').innerHTML = `<span class="live-dot"></span>${now} 取得`;
+
+  // Status bar
+  document.getElementById('statusBar').innerHTML = [
+    `<div class="status-item">USD/JPY <span>${f1(usdjpy,'円')}</span></div>`,
+    `<div class="status-item">VIX <span>${f1(vix,'')}</span></div>`,
+    `<div class="status-item">US10Y <span>${f1(us10,'%')}</span></div>`,
+    `<div class="status-item">JP10Y <span>${f1(jp10,'%')}</span></div>`,
+    `<div class="status-item">金利差 <span>${f1(rateDiff,'%')}</span></div>`,
+    `<div class="status-item">Fed <span>${f1(ff,'%')}</span></div>`,
+    `<div class="status-item">S&P500 <span>${f1(data.SP500,'')}</span></div>`,
+    `<div class="status-item">原油WTI <span>$${f1(data.OIL_WTI,'')}</span></div>`,
+    `<div class="status-item">金 <span>$${f1(data.GOLD,'')}</span></div>`,
+    `<div class="status-item">危機確率 <span>${pCrisis}%</span></div>`,
+  ].join('');
+
+  // KPIs
+  const kpiColor = pCrisis>=60?'red':pCrisis>=40?'orange':pCrisis>=20?'yellow':'green';
+  const rdColor  = rateDiff!==null&&rateDiff<1.5?'red':rateDiff<2.5?'yellow':'blue';
+  document.querySelector('#kpiGrid .kpi:nth-child(1)').className = `kpi ${usdjpy>160?'red':usdjpy>150?'yellow':'green'}`;
+  document.querySelector('#kpiGrid .kpi:nth-child(2)').className = `kpi ${kpiColor}`;
+  document.querySelector('#kpiGrid .kpi:nth-child(3)').className = `kpi ${rdColor}`;
+  document.querySelector('#kpiGrid .kpi:nth-child(4)').className = `kpi ${jp10>2?'red':jp10>1?'yellow':'green'}`;
+  document.querySelector('#kpiGrid .kpi:nth-child(5)').className = `kpi ${hy&&hy>6?'red':hy>4?'yellow':'green'}`;
+  document.querySelector('#kpiGrid .kpi:nth-child(6)').className = `kpi ${data.GOLD>3500?'red':data.GOLD>2500?'yellow':'green'}`;
+  document.querySelector('#kpiGrid .kpi:nth-child(7)').className = `kpi teal`;
+  document.querySelector('#kpiGrid .kpi:nth-child(8)').className = `kpi ${vix>30?'red':vix>20?'yellow':'green'}`;
+
+  document.getElementById('k-usdjpy').textContent = usdjpy ? usdjpy.toFixed(2) : '--';
+  document.getElementById('ks-usdjpy').textContent = rateDiff ? `金利差比 乖離${(usdjpy-(140+rateDiff*5)).toFixed(0)}円` : '金利差取得中';
+  document.getElementById('k-crisis').textContent = pCrisis + '%';
+  document.getElementById('ks-crisis').textContent = overallText;
+  document.getElementById('k-rdiff').textContent = rateDiff !== null ? rateDiff.toFixed(3) + '%' : '--%';
+  document.getElementById('ks-rdiff').textContent = rateDiff ? `ピーク4.8%から${((1-rateDiff/4.8)*100).toFixed(0)}%縮小` : '取得中';
+  document.getElementById('k-jp10y').textContent = jp10 ? jp10.toFixed(3) + '%' : '--%';
+  document.getElementById('ks-jp10y').textContent = jp10 > 2 ? '🔴 危機閾値超 | 30年ぶり高水準' : jp10 > 1 ? '🟡 警戒水準' : '🟢 正常域';
+  document.getElementById('k-hy').textContent = hy ? hy.toFixed(2) + '%' : '--%';
+  document.getElementById('ks-hy').textContent = hy ? (hy<4?'🟢 正常':hy<6?'🟡 警戒':'🔴 危機') : '取得中';
+  document.getElementById('k-gold').textContent = data.GOLD ? '$' + Math.round(data.GOLD).toLocaleString() : '--';
+  document.getElementById('ks-gold').textContent = data.GOLD > 3500 ? '🔴 危機圏' : data.GOLD > 2500 ? '🟡 高水準' : '🟢 正常';
+  document.getElementById('k-ff').textContent = ff ? ff.toFixed(2) + '%' : '--%';
+  document.getElementById('ks-ff').textContent = ff ? (ff>5?'高水準維持':'利下げ中') : '取得中';
+  document.getElementById('k-vix').textContent = vix ? vix.toFixed(2) : '--';
+  document.getElementById('ks-vix').textContent = vix ? (vix<15?'🟢 安定':vix<25?'🟡 警戒':'🔴 リスクオフ') : '取得中';
+
+  // Gauge
+  renderGauge(pCrisis);
+  document.getElementById('crisisNote').innerHTML = `<strong>危機確率内訳:</strong><br>信用市場 ${components.credit}% | 流動性 ${components.liquidity}% | 雇用 ${components.employment}% | 日米統合 ${components.bilateral}%`;
+
+  // Yen bars
+  document.getElementById('yenBars').innerHTML = Object.entries(yenFactors).map(([k,v]) => {
+    const w = Math.min(Math.round(v/30*100), 100);
+    const c = w>60?'#ef4444':w>40?'#f97316':w>20?'#f59e0b':'#3b82f6';
+    return `<div class="brow"><div class="brow-lbl">${k}</div><div class="brow-track"><div class="brow-fill" style="width:${w}%;background:${c}">${v}pt</div></div><div class="brow-num">${v}</div></div>`;
+  }).join('') + `<div style="font-size:10px;margin-top:4px;color:var(--text2)">円安構造スコア: <strong>${yenScore}/100</strong></div>`;
+
+  // Reversal note
+  const revEntries = Object.entries(revTriggers);
+  document.getElementById('reversalNote').innerHTML = revScore > 20
+    ? `⚠️ <strong>円高転換圧力 ${revScore}pt</strong><br>` + revEntries.map(([k,v])=>`${k}: ${v}pt`).join(' | ')
+    : `✓ 円高転換トリガー未発火 (${revScore}pt)<br>VIX・Fed利下げ・BOJ利上げが主要トリガー`;
+
+  // Rate diff chart
+  if (rateDiff !== null) {
+    const pct = Math.min(rateDiff/4.8*96, 96);
+    const c = rateDiff > 3 ? '#dc2626' : rateDiff > 2 ? '#f59e0b' : '#22c55e';
+    document.getElementById('nowBar').style.width = pct + '%';
+    document.getElementById('nowBar').style.background = c;
+    document.getElementById('nowBar').textContent = rateDiff.toFixed(3) + '%';
+    document.getElementById('nowVal').textContent = rateDiff.toFixed(2) + '%';
+    document.getElementById('rdNote').innerHTML = `⚡ <strong>構造転換の核心</strong>: 金利差ピーク4.8%→${rateDiff.toFixed(3)}%へ<strong>${h(1-rateDiff/4.8)*100).toFixed(0)}%縮小</strong>。USD/JPY ${usdjpy?usdjpy.toFixed(0):'--'}円は理論値比で過大評価。未解消キャリー = 急転換リスク��2��(���((�����I����(��ɕ����I���ȡ���������̤�((�����M����ɥ��(�����յ��й���������	�%���͌���͔�����ѕ����ѕ�Ѐ�͌���͔�������(�����յ��й���������	�%���͌���͔�Ȝ��ѕ����ѕ�Ѐ�UM�)Ad耑�ը�हѽ�ᕐ�����p��ը�Ԥ�ѽ�ᕐ������ώpێۚr!��(�����յ��й���������	�%���͌��ձ������ѕ����ѕ�Ѐ�͌��ձ��������(�����յ��й���������	�%���͌��ձ��Ȝ��ѕ����ѕ�Ѐ�UM�)Ad耑�ը��Ԥ�ѽ�ᕐ�����p��ը�����ѽ�ᕐ������ǎpώۚr!��(�����յ��й���������	�%���͌����ȵ����ѕ����ѕ�Ѐ�͌����Ȁ������(�����յ��й���������	�%���͌����ȵȜ��ѕ����ѕ�Ѐ�UM�)Ad耑�ը�����ѽ�ᕐ�����p��ը��Ԥ�ѽ�ᕐ������ˎp��ۚr!��((����������(������Ё�����̀�mt�(�������ɥͥ̀�����������̹��͠���Ȝ�����~RЁI%M%L�1IP��P��6ǚ����:���ɥͥ�����6ǚ���Ӛ�\����(����͔������ɥͥ̀�����������̹��͠���Ȝ�����~~��!% �I%M,��RP��6ǚ����:���ɥͥ�������(����͔������̹��͠��蝜������~~���6ǚ����:���ɥͥ�����P����&��水溗���g��k�n���[�ⵁ���(�������������Ȥ������̹��͠���Ȝ�����~RЁ)���d��������ѽ�ᕐ�̥����P��6ǚ��Z����ȸ������9����(��������ф�=1��������������̹��͠���Ȝ�����~RЃ�D����5�Ѡ�ɽչ����ф�=1��ѽ1�����M�ɥ�����P��6ǚ��r?���9����(��������ф�=%1}]Q$�������������̹��͠���䜰����~n���<��:���]Q$���푅ф�=%1}]Q$�ѽ�ᕐ�ĥ�P����â��9����(������٥�������������̹��͠���Ȝ���郊j��Y%`���٥�ѽ�ᕐ�ĥ�P����
+�
+��
+��W���Ɂ���(������Ʌѕ�������ձ�����Ʌѕ������ĸԤ������̹��͠���Ȝ���郊j���<��^���ϦG�"��޸���Ʌѕ����ѽ�ᕐ�̥����P��6ǚ��j�⻖�?��
+������󢞏��#���
+�
+�����+�b����(�������Ȁ���ձ������Ȁ�����������̹��͠���䜰����~J������w��/��`�����ȹѽ�ᕐ�ȥ���P���Ư�z�������(�����յ��й���������	�%���������	����������!Q50�􁅱���̹���������؁�����􉅱��е�����턹����턹��𽑥��������������((������ф�х���(������Ёɽ�̀�l(�������UM�)Ad������͑��䰁�������عѽ�ᕐ�Ȥ�����������԰��������������Ք��ͥ��a)AUL���(�������)@�)���d�����������������عѽ�ᕐ�̤���������İ����Ȱ������Ք��ͥ��%I1Q1P��)A4���8���(�������UL���g�"��n{�
+(������������������عѽ�ᕐ�̤���������и԰����Ը԰������Ք��ͥ��L�����(������蟎
+�����'�
+���X�����匰�����������������蜜��عѽ�ᕐ�̤�����������������԰���际�͔��ͥ��P��d�d���(����������չ�̜���陘���������عѽ�ᕐ�Ȥ���������и԰����Ը԰������Ք��ͥ��U9L���(�������Y%`�����٥ఁ�������عѽ�ᕐ�Ȥ������԰�������������Ք��ͥ��Y%a1L���(�������L�@��������鑅ф�M@������������عѽ1�����M�ɥ�������)@�����᥵յɅ�ѥ����������������ձ������ձ���ͥ��M@������(�������!g�
+�_����$�����䰁�������عѽ�ᕐ�Ȥ���������а����ఁ�����Ք��ͥ��	51 ��!e4ȝ��(������蟎
+����
+���ۚ�{�:����鍌���������عѽ�ᕐ�Ȥ���������а����ذ������Ք��ͥ��I1	L���(������蟖�ǚ���:�����չ������������عѽ�ᕐ�Ĥ���������и԰����Ը԰������Ք��ͥ��U9IQ���(������蟚Zâ�?��ǚ���RϢ�,����鑅ф�%9%Q}1%5L���������عѽ1�����M�ɥ��������؜�����������������������������Ք��ͥ��%M���(������蟦���w��/��`������Ȱ������������عѽ�ᕐ�Ȥ��������ձ������ձ���ͥ��IIA=9QMe���(������蟦D���������鑅ф�=1�������������5�Ѡ�ɽչ��ؤ�ѽ1�����M�ɥ�����������������������������Ք��ͥ��=15	���91	4���(������蟖:���]Q$����鑅ф�=%1}]Q$�������������عѽ�ᕐ�Ȥ����������������������Ք��ͥ��=%1]Q%<���(�������	=+�R���[�G�"�������I�є���������عѽ�ᕐ�Ȥ���������ձ������ձ���ͥ��%IMQ��)A4���8���(��t�(�����յ��й���������	�%�����х	��䜤������!Q50��ɽ�̹����Ȁ����(��������ȹ؀���ձ���ɕ��ɸ�������ѐ���ȹ���ѐ��ѐ������􉵽�������ѐ��ѐ������������􉉝Ȉ����
+����\�������ѐ��ѐ��������ȵ��є����ȹͥ���ѐ�������(��������Ёm�а����t��ȹ�Ѐ���ձ�����х��̡ȹذ�ȹ�а�ȹ�Ȱ�ȹ�����l��������ȝt�(����ɕ��ɸ�������ѐ���ȹ���ѐ��ѐ������􉵽������ȹ��Сȹإ��ѐ��ѐ�������������퍱���������������ѐ��ѐ��������ȵ��є����ȹͥ���ѐ�������(��������������((�����M��Ս��Ʌ����є(�����յ��й���������	�%�����ȵ������ѕ����ѕ�Ѐ􁃚^��r��	=(�����I�є�ѽ�ᕐ�ȥ����(�����յ��й���������	�%�����ȵ�������ѕ����ѕ�Ѐ􁃞�ϖn����R��������������ѽ�ᕐ�Ȥ蜴������(�����յ��й���������	�%�����ȵ������ѕ����ѕ�Ѐ�����환����ѽ�ᕐ�Ȥ蜴������"���/�K�ⵀ�(�����յ��й���������	�%�����ȵ�������ѕ����ѕ�Ѐ􁃦G�"��޻�⻖�<���Ʌѕ����Ʌѕ����ѽ�ᕐ�̤蜴������(�����յ��й���������	�%������Ս�9�є��������!Q50�����ɽ�����屔􉍽����مȠ���Ʌ�������~N0���/���j�~o�n����ɽ�������G�"��޸���Ʌѕ����Ʌѕ����ѽ�ᕐ�̤蜴������́UM�)Ad����͑�����͑���ѽ�ᕐ���蜴��������r������#�
+�����������>o���
+�
+���2��((�������ѕ�(�����յ��й���������	�%������ѕ�Q��М��ѕ����ѕ�Ѐ�I�A$���=����йم�Օ̡��ф�����ѕȡ���؄���ձ�������ѡ��2��g�>[��\������������B#�B3��k�����兀�((��������䁍����(��ɕ�������䡑�ф��Ʌѕ�����((�����M��܁��͡���ɐ(�����յ��й���������	�%���������������屔��������􀝹�����(�����յ��й���������	�%�����͡���ɐ�����屔��������􀝉������)�()���������э��������(�����յ��й���������	�%�������Aɽ����ѕ����ѕ�Ѐ􀟎
+�����耜��������ͅ���(�����ͽ�����ɽȡ���)���(�͍ɥ���(𽉽����ѵ��(
